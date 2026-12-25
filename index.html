@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BULUT — Teknoloji Sunum Kilidi & Tablet Bulmacası</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body {
+      background: radial-gradient(circle at 20% 10%, rgba(14, 165, 233, 0.18), transparent 40%),
+                  radial-gradient(circle at 80% 90%, rgba(99, 102, 241, 0.18), transparent 42%),
+                  #090d16;
+      min-height: 100vh;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .grid-bg {
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+      background-size: 38px 38px;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      18%, 54% { transform: translateX(-10px); }
+      36%, 72% { transform: translateX(10px); }
+      90% { transform: translateX(-4px); }
+    }
+    .animate-shake { animation: shake 0.45s ease-in-out; }
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.4s ease-out forwards; }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.45); }
+      50% { box-shadow: 0 0 28px 4px rgba(56, 189, 248, 0.25); }
+    }
+    .pulse-glow { animation: pulseGlow 2.4s infinite; }
+    .letter-tile { transition: all 0.25s ease; }
+
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      header, main, #toast { display: none !important; }
+      #settingsModal {
+        position: static !important;
+        display: block !important;
+        background: #fff !important;
+        padding: 0 !important;
+      }
+      #settingsModal > div {
+        max-width: 100% !important;
+        box-shadow: none !important;
+        border: none !important;
+        background: #fff !important;
+        color: #000 !important;
+      }
+      .no-print { display: none !important; }
+      #qrPrintArea { display: flex !important; justify-content: center; }
+    }
+  </style>
+</head>
+<body class="text-slate-100 grid-bg flex flex-col">
+  <!-- Üst Menü -->
+  <header class="w-full px-4 sm:px-6 py-4 flex items-center justify-between gap-2 max-w-5xl mx-auto">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400 shrink-0">
+        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+        </svg>
+      </div>
+      <span class="hidden sm:inline font-bold tracking-tight text-sm sm:text-base text-slate-100 truncate">Teknoloji Sunum Kilidi</span>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <nav class="flex bg-slate-900/90 border border-slate-700/60 p-1 rounded-xl" aria-label="Mod Seçimi">
+        <button id="tabLockBtn" type="button" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-sky-500 text-slate-950 shadow">
+          Ana Ekran
+        </button>
+        <button id="tabTabletBtn" type="button" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-300 hover:text-white">
+          Tablet (1–5)
+        </button>
+        <button id="tabQuizBtn" type="button" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-300 hover:text-white">
+          Doğru / Yanlış
+        </button>
+      </nav>
+      <button id="soundToggleBtn" type="button" title="Sesi Aç / Kapat" class="w-9 h-9 rounded-xl bg-slate-900/90 border border-slate-700/60 flex items-center justify-center text-slate-300 hover:text-white transition">
+        <svg id="soundOnIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+        </svg>
+        <svg id="soundOffIcon" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+        </svg>
+      </button>
+      <button id="settingsBtn" type="button" title="Sunum Linki & QR Kartı" class="w-9 h-9 rounded-xl bg-slate-900/90 border border-slate-700/60 flex items-center justify-center text-slate-300 hover:text-white transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 flex items-center justify-center px-4 sm:px-6 pb-10">
+    <!-- ==================== 1. ANA EKRAN (KİLİTLİ SUNUM) ==================== -->
+    <section id="lockView" class="w-full max-w-2xl">
+      <div id="lockCard" class="glass-card rounded-3xl p-6 sm:p-10 text-center relative overflow-hidden">
+        <div id="lockedState">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-500/15 border border-rose-400/30 text-rose-300 text-xs font-semibold tracking-wider uppercase mb-6">
+            <span class="w-2 h-2 rounded-full bg-rose-400 animate-ping"></span>
+            Sistem Kilitli
+          </div>
+
+          <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-sky-500/20 to-indigo-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400 mb-5 pulse-glow">
+            <svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+
+          <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight mb-2">
+            Sunum Başlatılamıyor
+          </h1>
+          <p class="text-slate-400 text-sm sm:text-base max-w-md mx-auto mb-8">
+            Sınıftaki 5 tabletin bulduğu harfleri sırayla girin. Şifre çözülmeden sunum açılmayacak.
+          </p>
+
+          <!-- 5 Harf Kutusu -->
+          <div id="letterBoxes" class="flex justify-center gap-2.5 sm:gap-4 mb-7" aria-hidden="true">
+            <div class="letter-tile w-12 h-14 sm:w-16 sm:h-20 rounded-2xl bg-slate-900/90 border-2 border-slate-700 flex flex-col items-center justify-center">
+              <span class="text-2xl sm:text-3xl font-black text-sky-400"></span>
+              <span class="text-[10px] text-slate-500 font-semibold mt-0.5">1</span>
+            </div>
+            <div class="letter-tile w-12 h-14 sm:w-16 sm:h-20 rounded-2xl bg-slate-900/90 border-2 border-slate-700 flex flex-col items-center justify-center">
+              <span class="text-2xl sm:text-3xl font-black text-sky-400"></span>
+              <span class="text-[10px] text-slate-500 font-semibold mt-0.5">2</span>
+            </div>
+            <div class="letter-tile w-12 h-14 sm:w-16 sm:h-20 rounded-2xl bg-slate-900/90 border-2 border-slate-700 flex flex-col items-center justify-center">
+              <span class="text-2xl sm:text-3xl font-black text-sky-400"></span>
+              <span class="text-[10px] text-slate-500 font-semibold mt-0.5">3</span>
+            </div>
+            <div class="letter-tile w-12 h-14 sm:w-16 sm:h-20 rounded-2xl bg-slate-900/90 border-2 border-slate-700 flex flex-col items-center justify-center">
+              <span class="text-2xl sm:text-3xl font-black text-sky-400"></span>
+              <span class="text-[10px] text-slate-500 font-semibold mt-0.5">4</span>
+            </div>
+            <div class="letter-tile w-12 h-14 sm:w-16 sm:h-20 rounded-2xl bg-slate-900/90 border-2 border-slate-700 flex flex-col items-center justify-center">
+              <span class="text-2xl sm:text-3xl font-black text-sky-400"></span>
+              <span class="text-[10px] text-slate-500 font-semibold mt-0.5">5</span>
+            </div>
+          </div>
+
+          <form id="unlockForm" class="max-w-sm mx-auto space-y-3" autocomplete="off">
+            <input
+              id="passwordInput"
+              type="text"
+              maxlength="10"
+              placeholder="5 harfli şifreyi yazın..."
+              class="w-full px-5 py-3.5 rounded-2xl bg-slate-950/90 border-2 border-slate-700/90 text-center text-lg sm:text-xl font-bold tracking-[0.28em] uppercase text-white placeholder:tracking-normal placeholder:font-medium placeholder:text-slate-500 focus:outline-none focus:border-sky-400 transition"
+            />
+            <button
+              type="submit"
+              class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 active:scale-[0.98] text-slate-950 font-extrabold text-base sm:text-lg transition shadow-lg shadow-sky-500/25"
+            >
+              Kilidi Aç
+            </button>
+          </form>
+
+          <p id="lockFeedback" class="min-h-[28px] mt-4 text-sm font-semibold text-rose-400"></p>
+          <p id="attemptBadge" class="text-xs text-slate-500 mt-1"></p>
+        </div>
+
+        <!-- Kilit Açıldı Ekranı -->
+        <div id="unlockedState" class="hidden animate-pop">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold tracking-wider uppercase mb-6">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            Erişim Onaylandı
+          </div>
+
+          <div class="w-20 h-20 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400 mb-5">
+            <svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+            </svg>
+          </div>
+
+          <div class="flex justify-center gap-2 sm:gap-3 mb-5">
+            <span class="w-11 h-12 sm:w-14 sm:h-16 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-2xl sm:text-3xl font-black text-emerald-300">B</span>
+            <span class="w-11 h-12 sm:w-14 sm:h-16 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-2xl sm:text-3xl font-black text-emerald-300">U</span>
+            <span class="w-11 h-12 sm:w-14 sm:h-16 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-2xl sm:text-3xl font-black text-emerald-300">L</span>
+            <span class="w-11 h-12 sm:w-14 sm:h-16 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-2xl sm:text-3xl font-black text-emerald-300">U</span>
+            <span class="w-11 h-12 sm:w-14 sm:h-16 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-2xl sm:text-3xl font-black text-emerald-300">T</span>
+          </div>
+
+          <h2 class="text-2xl sm:text-4xl font-extrabold tracking-tight mb-2">
+            Hoş Geldiniz!
+          </h2>
+          <p class="text-slate-300 text-sm sm:text-base max-w-md mx-auto mb-7">
+            Tebrikler, şifreyi birlikte çözdünüz. Teknoloji sunumumuz şimdi başlıyor.
+          </p>
+
+          <div class="flex flex-col sm:flex-row gap-3 justify-center items-center">
+            <button id="startPresBtn" type="button" class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-sky-400 hover:from-emerald-300 hover:to-sky-300 text-slate-950 font-extrabold text-base transition shadow-lg shadow-emerald-500/25">
+              Asıl Sunumu Başlat →
+            </button>
+            <button id="relockBtn" type="button" class="w-full sm:w-auto px-5 py-3.5 rounded-2xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/50 text-slate-200 font-semibold text-sm transition">
+              Yeniden Kilitle
+            </button>
+          </div>
+          <p id="presLinkNote" class="text-xs text-slate-400 mt-4"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. TABLET BULMACA EKRANI ==================== -->
+    <section id="tabletView" class="w-full max-w-xl hidden">
+      <!-- Numara Seçimi -->
+      <div id="tabletPicker" class="glass-card rounded-3xl p-6 sm:p-9 text-center">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-semibold uppercase tracking-wider mb-5">
+          Görev Seçimi
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold mb-2">
+          Kaçıncı tablettesin?
+        </h1>
+        <p class="text-slate-400 text-sm sm:text-base mb-7">
+          Sana söylenen numaraya dokun ve bulmacanı çöz.
+        </p>
+
+        <div class="grid grid-cols-5 gap-2.5 sm:gap-3.5 max-w-md mx-auto">
+          <button data-num="1" type="button" class="tablet-num-btn aspect-square rounded-2xl bg-slate-900/90 border-2 border-slate-700 hover:border-sky-400 hover:bg-sky-500/15 active:scale-95 text-2xl sm:text-3xl font-black text-white transition">1</button>
+          <button data-num="2" type="button" class="tablet-num-btn aspect-square rounded-2xl bg-slate-900/90 border-2 border-slate-700 hover:border-sky-400 hover:bg-sky-500/15 active:scale-95 text-2xl sm:text-3xl font-black text-white transition">2</button>
+          <button data-num="3" type="button" class="tablet-num-btn aspect-square rounded-2xl bg-slate-900/90 border-2 border-slate-700 hover:border-sky-400 hover:bg-sky-500/15 active:scale-95 text-2xl sm:text-3xl font-black text-white transition">3</button>
+          <button data-num="4" type="button" class="tablet-num-btn aspect-square rounded-2xl bg-slate-900/90 border-2 border-slate-700 hover:border-sky-400 hover:bg-sky-500/15 active:scale-95 text-2xl sm:text-3xl font-black text-white transition">4</button>
+          <button data-num="5" type="button" class="tablet-num-btn aspect-square rounded-2xl bg-slate-900/90 border-2 border-slate-700 hover:border-sky-400 hover:bg-sky-500/15 active:scale-95 text-2xl sm:text-3xl font-black text-white transition">5</button>
+        </div>
+      </div>
+
+      <!-- Seçilen Tablet Bulmacası -->
+      <div id="tabletPuzzleCard" class="glass-card rounded-3xl p-6 sm:p-9 hidden">
+        <div class="flex items-center justify-between gap-3 mb-6">
+          <button id="backToPickerBtn" type="button" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-400 hover:text-white transition">
+            ← Numara Değiştir
+          </button>
+          <span id="puzzleBadge" class="px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-bold">
+            1. Tablet
+          </span>
+        </div>
+
+        <div id="puzzleActiveArea">
+          <p class="text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2">Bulmaca Sorusu</p>
+          <h2 id="puzzleClue" class="text-xl sm:text-2xl font-bold leading-snug text-white mb-4"></h2>
+
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700/70 text-xs sm:text-sm text-slate-300 mb-6">
+            <span class="font-semibold text-sky-400" id="puzzleLetterRule"></span>
+          </div>
+
+          <form id="puzzleForm" class="space-y-3" autocomplete="off">
+            <input
+              id="puzzleInput"
+              type="text"
+              placeholder="Tahminini buraya yaz..."
+              class="w-full px-4 py-3.5 rounded-2xl bg-slate-950/90 border-2 border-slate-700 text-center text-lg font-bold uppercase tracking-wider text-white placeholder:normal-case placeholder:tracking-normal placeholder:font-medium placeholder:text-slate-500 focus:outline-none focus:border-sky-400 transition"
+            />
+            <div class="flex gap-2.5">
+              <button type="submit" class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-slate-950 font-extrabold text-base transition">
+                Kontrol Et
+              </button>
+              <button id="hintBtn" type="button" class="px-4 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-slate-200 font-semibold text-sm transition">
+                İpucu
+              </button>
+            </div>
+          </form>
+
+          <p id="puzzleFeedback" class="min-h-[24px] mt-4 text-sm font-semibold text-center"></p>
+        </div>
+
+        <!-- Bulmaca Çözüldü Ekranı -->
+        <div id="puzzleSolvedArea" class="hidden text-center animate-pop">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-bold uppercase tracking-wider mb-5">
+            Harika, Doğru Bildin!
+          </div>
+
+          <div id="solvedWordTiles" class="flex flex-wrap justify-center gap-1.5 sm:gap-2 mb-6"></div>
+
+          <div class="rounded-2xl bg-gradient-to-br from-sky-500/15 to-emerald-500/15 border border-emerald-400/30 p-5 sm:p-6">
+            <p class="text-sm text-slate-300 mb-2">Tahtaya söylemen gereken <span id="solvedOrderText" class="font-bold text-white"></span>:</p>
+            <div id="solvedBigLetter" class="text-6xl sm:text-7xl font-black text-emerald-300 leading-none my-1"></div>
+          </div>
+
+          <p class="text-xs text-slate-400 mt-5">
+            Sıran geldiğinde bu harfi sesli söyle ve diğer arkadaşlarınla şifreyi tamamlayın!
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. DOĞRU / YANLIŞ MINI QUIZ ==================== -->
+    <section id="quizView" class="w-full max-w-xl hidden">
+      <div class="glass-card rounded-3xl p-6 sm:p-9">
+        <div id="quizPlayArea">
+          <div class="flex items-center justify-between gap-3 mb-5">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs font-semibold uppercase tracking-wider">
+              Doğru / Yanlış
+            </span>
+            <span id="quizProgress" class="text-xs font-bold text-slate-400">1 / 4</span>
+          </div>
+
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-6">
+            <div id="quizBar" class="h-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-all duration-300" style="width: 25%"></div>
+          </div>
+
+          <h2 id="quizQuestion" class="text-xl sm:text-2xl font-bold leading-snug text-white mb-7 min-h-[72px]"></h2>
+
+          <div id="quizChoiceBtns" class="grid grid-cols-2 gap-3.5 mb-5">
+            <button id="quizTrueBtn" type="button" class="py-4 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border-2 border-emerald-400/40 hover:border-emerald-400 text-emerald-300 font-extrabold text-lg transition active:scale-95">
+              Doğru
+            </button>
+            <button id="quizFalseBtn" type="button" class="py-4 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border-2 border-rose-400/40 hover:border-rose-400 text-rose-300 font-extrabold text-lg transition active:scale-95">
+              Yanlış
+            </button>
+          </div>
+
+          <div id="quizFeedbackBox" class="hidden rounded-2xl p-4 border mb-5">
+            <p id="quizFeedbackTitle" class="text-sm font-extrabold mb-1"></p>
+            <p id="quizFeedbackText" class="text-sm text-slate-300"></p>
+          </div>
+
+          <button id="quizNextBtn" type="button" class="hidden w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-slate-950 font-extrabold text-base transition">
+            Sonraki Soru →
+          </button>
+        </div>
+
+        <div id="quizDoneArea" class="hidden text-center animate-pop py-2">
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300 text-3xl mb-4">
+            ★
+          </div>
+          <p class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-1">Tamamlandı</p>
+          <h2 id="quizScoreHeading" class="text-3xl sm:text-4xl font-black text-white mb-2"></h2>
+          <p id="quizScoreMsg" class="text-sm sm:text-base text-slate-300 mb-5"></p>
+          <div class="inline-block px-4 py-2 rounded-xl bg-slate-900/90 border border-slate-700/70 text-xs text-slate-400 mb-6">
+            Sonuçların yalnızca sende kalacak, kimseyle paylaşılmıyor.
+          </div>
+          <div>
+            <button id="quizRestartBtn" type="button" class="px-6 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-sm font-semibold text-white transition">
+              Tekrar Oyna
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Ayarlar & Tek QR Kartı Modalı -->
+  <div id="settingsModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="glass-card rounded-3xl p-6 w-full max-w-lg border border-slate-700/80 my-6">
+      <div class="flex items-center justify-between mb-4 no-print">
+        <h3 class="text-lg font-bold text-white">Sunum Bağlantısı & QR Kartı</h3>
+        <button id="closeSettingsBtn" type="button" class="text-slate-400 hover:text-white text-xl leading-none px-2">×</button>
+      </div>
+
+      <div class="space-y-4 no-print">
+        <div>
+          <label for="presUrlInput" class="block text-xs font-semibold text-slate-300 mb-1.5">1. Asıl Sunum Linki (Canva / Google Slaytlar — PowerPoint için boş bırak)</label>
+          <input
+            id="presUrlInput"
+            type="url"
+            placeholder="https://www.canva.com/design/..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+          />
+        </div>
+
+        <div>
+          <label for="hostedUrlInput" class="block text-xs font-semibold text-slate-300 mb-1.5">2. QR Kod İçin Yayındaki Sayfa Linki</label>
+          <p class="text-[11px] text-slate-400 mb-1.5">
+            Bu HTML dosyasını ücretsiz bir siteye (ör. <strong>app.netlify.com/drop</strong>) sürükleyip aldığın <code>https://...</code> linkini yapıştır; 5 tabletin okutacağı tek QR kartı anında oluşur.
+          </p>
+          <div class="flex gap-2">
+            <input
+              id="hostedUrlInput"
+              type="url"
+              placeholder="https://senin-sunumun.netlify.app"
+              class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+            />
+            <button id="generateQrBtn" type="button" class="px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-xs font-bold text-white transition shrink-0">
+              QR Oluştur
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap justify-between items-center gap-2 pt-1">
+          <button id="printQrBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-xs font-semibold text-slate-200 transition">
+            QR Kartını Yazdır
+          </button>
+          <div class="flex gap-2">
+            <button id="clearUrlBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition">Temizle</button>
+            <button id="saveUrlBtn" type="button" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-xs font-bold text-slate-950 transition">Kaydet</button>
+          </div>
+        </div>
+        <p id="settingsSavedMsg" class="text-xs text-emerald-400 min-h-[16px]"></p>
+      </div>
+
+      <!-- Yazdırılabilir Tek QR Kart Alanı -->
+      <div id="qrPrintArea" class="hidden justify-center mt-5 pt-5 border-t border-slate-700/70">
+        <div class="bg-white text-slate-900 rounded-2xl p-6 flex flex-col items-center text-center max-w-xs w-full">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-sky-600 mb-1">Teknoloji Sunumu</span>
+          <h4 class="text-lg font-black mb-3">5 Tablet Bulmaca (1–5)</h4>
+          <div id="qrTabletBox" class="p-2 bg-white rounded-xl border border-slate-200"></div>
+          <p class="text-[11px] text-slate-500 mt-3 break-all" id="qrTabletLabel"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Bildirim -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 px-5 py-3 rounded-2xl bg-slate-900 border border-slate-700 text-sm font-medium text-white shadow-xl opacity-0 pointer-events-none transition duration-300 z-50 max-w-[92vw] text-center"></div>
+
+  <script>
+    const TARGET_PASSWORD = 'BULUT';
+    const DEFAULT_PRES_URL = 'https://canva.link/05b9vxm4lgm1wux';
+    const STORAGE_KEY_PRES = 'bulut_sunum_pres_url_v1';
+    const STORAGE_KEY_HOSTED = 'bulut_sunum_hosted_url_v1';
+
+    const PUZZLES = {
+      1: {
+        clue: 'Şu an elinizde tuttuğunuz, dokunmatik ekranlı taşınabilir cihaz',
+        answer: 'TABLET',
+        letterIndex: 3,
+        targetLetter: 'B',
+        hint: '6 harfli, T ile başlıyor.'
+      },
+      2: {
+        clue: 'Telefon veya tablete indirip kullandığımız programlar (Instagram, WhatsApp gibi)',
+        answer: 'UYGULAMA',
+        letterIndex: 4,
+        targetLetter: 'U',
+        hint: '8 harfli, U ile başlıyor.'
+      },
+      3: {
+        clue: 'Kağıt ve defter yerine ekran ve bilgisayar ortamında olan her şey (… dünya)',
+        answer: 'DİJİTAL',
+        letterIndex: 7,
+        targetLetter: 'L',
+        hint: '7 harfli, D ile başlıyor.'
+      },
+      4: {
+        clue: 'Web sitelerinin, oyunların ve bulut dosyalarının internet üzerinde saklandığı dev bilgisayar',
+        answer: 'SUNUCU',
+        letterIndex: 2,
+        targetLetter: 'U',
+        hint: '6 harfli, S ile başlıyor.'
+      },
+      5: {
+        clue: 'İnsan gibi hareket edip verilen görevleri otomatik yapan akıllı makine',
+        answer: 'ROBOT',
+        letterIndex: 5,
+        targetLetter: 'T',
+        hint: '5 harfli, R ile başlıyor.'
+      }
+    };
+
+    let soundEnabled = true;
+    let attempts = 0;
+    let activeTablet = null;
+    let presUrl = DEFAULT_PRES_URL;
+    let hostedUrl = '';
+
+    try {
+      presUrl = localStorage.getItem(STORAGE_KEY_PRES) || DEFAULT_PRES_URL;
+      hostedUrl = localStorage.getItem(STORAGE_KEY_HOSTED) || '';
+    } catch (e) {}
+
+    function normalizeTR(str) {
+      return (str || '').trim().toLocaleUpperCase('tr-TR');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0');
+        toast.classList.remove('opacity-100');
+      }, 3200);
+    }
+
+    function playTone(type) {
+      if (!soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        if (type === 'error') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.linearRampToValueAtTime(125, now + 0.25);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } else if (type === 'success') {
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.09);
+            gain.gain.setValueAtTime(0.12, now + i * 0.09);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.28);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.09);
+            osc.stop(now + i * 0.09 + 0.3);
+          });
+        }
+      } catch (e) {}
+    }
+
+    function triggerConfetti() {
+      if (typeof confetti === 'function') {
+        confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
+        setTimeout(() => {
+          confetti({ particleCount: 55, spread: 100, origin: { y: 0.55 } });
+        }, 280);
+      }
+    }
+
+    // ---- Sekme / Görünüm Yönetimi ----
+    const lockView = document.getElementById('lockView');
+    const tabletView = document.getElementById('tabletView');
+    const quizView = document.getElementById('quizView');
+    const tabLockBtn = document.getElementById('tabLockBtn');
+    const tabTabletBtn = document.getElementById('tabTabletBtn');
+    const tabQuizBtn = document.getElementById('tabQuizBtn');
+
+    const ACTIVE_TAB_CLS = 'px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-sky-500 text-slate-950 shadow';
+    const IDLE_TAB_CLS = 'px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-300 hover:text-white';
+
+    function setView(view) {
+      lockView.classList.toggle('hidden', view !== 'lock');
+      tabletView.classList.toggle('hidden', view !== 'tablet');
+      quizView.classList.toggle('hidden', view !== 'quiz');
+      tabLockBtn.className = view === 'lock' ? ACTIVE_TAB_CLS : IDLE_TAB_CLS;
+      tabTabletBtn.className = view === 'tablet' ? ACTIVE_TAB_CLS : IDLE_TAB_CLS;
+      tabQuizBtn.className = view === 'quiz' ? ACTIVE_TAB_CLS : IDLE_TAB_CLS;
+    }
+
+    tabLockBtn.addEventListener('click', () => setView('lock'));
+    tabTabletBtn.addEventListener('click', () => setView('tablet'));
+    tabQuizBtn.addEventListener('click', () => setView('quiz'));
+
+    if (window.location.hash === '#tablet') {
+      setView('tablet');
+    } else if (window.location.hash === '#quiz') {
+      setView('quiz');
+    }
+
+    // Ses aç/kapat
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById('soundOnIcon').classList.toggle('hidden', !soundEnabled);
+      document.getElementById('soundOffIcon').classList.toggle('hidden', soundEnabled);
+    });
+
+    // ---- Ana Kilit Ekranı ----
+    const passwordInput = document.getElementById('passwordInput');
+    const letterTiles = document.querySelectorAll('#letterBoxes .letter-tile');
+    const lockCard = document.getElementById('lockCard');
+    const lockFeedback = document.getElementById('lockFeedback');
+    const attemptBadge = document.getElementById('attemptBadge');
+
+    function updateLetterTiles(val, state = 'normal') {
+      const text = normalizeTR(val);
+      letterTiles.forEach((tile, idx) => {
+        const span = tile.querySelector('span');
+        span.textContent = text[idx] || '';
+        tile.classList.remove('border-slate-700', 'border-sky-400', 'border-rose-500', 'bg-rose-500/10', 'bg-sky-500/10');
+        if (state === 'error') {
+          tile.classList.add('border-rose-500', 'bg-rose-500/10');
+        } else if (text[idx]) {
+          tile.classList.add('border-sky-400', 'bg-sky-500/10');
+        } else {
+          tile.classList.add('border-slate-700');
+        }
+      });
+    }
+
+    passwordInput.addEventListener('input', () => {
+      lockFeedback.textContent = '';
+      updateLetterTiles(passwordInput.value);
+    });
+
+    function updatePresNote() {
+      const note = document.getElementById('presLinkNote');
+      if (presUrl) {
+        note.textContent = 'Kayıtlı sunum bağlantısı yeni sekmede açılacak.';
+      } else {
+        note.textContent = 'Bağlantı eklemediyseniz Alt + Tab ile PowerPoint / Canva pencerenize geçebilirsiniz.';
+      }
+    }
+
+    document.getElementById('unlockForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const entered = normalizeTR(passwordInput.value);
+      if (!entered) {
+        lockFeedback.textContent = 'Lütfen önce bir şifre girin.';
+        return;
+      }
+
+      if (entered === TARGET_PASSWORD) {
+        playTone('success');
+        triggerConfetti();
+        document.getElementById('lockedState').classList.add('hidden');
+        document.getElementById('unlockedState').classList.remove('hidden');
+        updatePresNote();
+      } else {
+        attempts += 1;
+        playTone('error');
+        updateLetterTiles(entered, 'error');
+        lockFeedback.textContent = 'Hatalı şifre! Sizler doğru şifreyi bulana kadar bu sunum başlamayacak.';
+        attemptBadge.textContent = `Başarısız deneme: ${attempts}`;
+        lockCard.classList.remove('animate-shake');
+        void lockCard.offsetWidth;
+        lockCard.classList.add('animate-shake');
+        setTimeout(() => {
+          passwordInput.value = '';
+          updateLetterTiles('');
+        }, 900);
+      }
+    });
+
+    document.getElementById('relockBtn').addEventListener('click', () => {
+      passwordInput.value = '';
+      lockFeedback.textContent = '';
+      updateLetterTiles('');
+      document.getElementById('unlockedState').classList.add('hidden');
+      document.getElementById('lockedState').classList.remove('hidden');
+    });
+
+    document.getElementById('startPresBtn').addEventListener('click', () => {
+      if (presUrl && /^https?:\/\//i.test(presUrl)) {
+        window.open(presUrl, '_blank', 'noopener,noreferrer');
+      } else {
+        showToast('Hazır! Şimdi Alt + Tab ile PowerPoint / Canva sunumuna geçebilirsin.');
+      }
+    });
+
+    // ---- Tablet Bulmaca Ekranı ----
+    const tabletPicker = document.getElementById('tabletPicker');
+    const tabletPuzzleCard = document.getElementById('tabletPuzzleCard');
+    const puzzleActiveArea = document.getElementById('puzzleActiveArea');
+    const puzzleSolvedArea = document.getElementById('puzzleSolvedArea');
+    const puzzleInput = document.getElementById('puzzleInput');
+    const puzzleFeedback = document.getElementById('puzzleFeedback');
+
+    function openTabletPuzzle(num) {
+      activeTablet = Number(num);
+      const p = PUZZLES[activeTablet];
+      tabletPicker.classList.add('hidden');
+      tabletPuzzleCard.classList.remove('hidden');
+      puzzleActiveArea.classList.remove('hidden');
+      puzzleSolvedArea.classList.add('hidden');
+
+      document.getElementById('puzzleBadge').textContent = `${activeTablet}. Tablet`;
+      document.getElementById('puzzleClue').textContent = p.clue;
+      document.getElementById('puzzleLetterRule').textContent = `Cevabı bul, kelimenin ${p.letterIndex}. harfini al`;
+      puzzleInput.value = '';
+      puzzleFeedback.textContent = '';
+      puzzleFeedback.className = 'min-h-[24px] mt-4 text-sm font-semibold text-center';
+      setTimeout(() => puzzleInput.focus(), 100);
+    }
+
+    document.querySelectorAll('.tablet-num-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openTabletPuzzle(btn.dataset.num));
+    });
+
+    document.getElementById('backToPickerBtn').addEventListener('click', () => {
+      tabletPuzzleCard.classList.add('hidden');
+      tabletPicker.classList.remove('hidden');
+    });
+
+    document.getElementById('hintBtn').addEventListener('click', () => {
+      if (!activeTablet) return;
+      const p = PUZZLES[activeTablet];
+      puzzleFeedback.textContent = `İpucu: ${p.hint}`;
+      puzzleFeedback.className = 'min-h-[24px] mt-4 text-sm font-semibold text-center text-sky-300';
+    });
+
+    document.getElementById('puzzleForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!activeTablet) return;
+      const p = PUZZLES[activeTablet];
+      const guess = normalizeTR(puzzleInput.value);
+
+      if (!guess) {
+        puzzleFeedback.textContent = 'Önce bir kelime yaz.';
+        puzzleFeedback.className = 'min-h-[24px] mt-4 text-sm font-semibold text-center text-amber-300';
+        return;
+      }
+
+      if (guess === p.answer) {
+        playTone('success');
+        puzzleActiveArea.classList.add('hidden');
+        puzzleSolvedArea.classList.remove('hidden');
+
+        const tilesEl = document.getElementById('solvedWordTiles');
+        tilesEl.innerHTML = '';
+        Array.from(p.answer).forEach((ch, idx) => {
+          const isTarget = idx + 1 === p.letterIndex;
+          const div = document.createElement('div');
+          div.className = isTarget
+            ? 'w-10 h-12 sm:w-12 sm:h-14 rounded-xl bg-emerald-400 text-slate-950 font-black text-xl sm:text-2xl flex flex-col items-center justify-center shadow-lg shadow-emerald-500/30 scale-110 mx-0.5'
+            : 'w-9 h-11 sm:w-10 sm:h-12 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 font-bold text-lg sm:text-xl flex flex-col items-center justify-center';
+          div.innerHTML = `<span>${ch}</span><span class="text-[9px] leading-none mt-0.5 ${isTarget ? 'text-slate-900 font-bold' : 'text-slate-500'}">${idx + 1}</span>`;
+          tilesEl.appendChild(div);
+        });
+
+        document.getElementById('solvedOrderText').textContent = `${activeTablet}. şifre harfi`;
+        document.getElementById('solvedBigLetter').textContent = p.targetLetter;
+      } else {
+        playTone('error');
+        puzzleFeedback.textContent = 'Bu değil gibi, tekrar dene! İstersen İpucu butonuna basabilirsin.';
+        puzzleFeedback.className = 'min-h-[24px] mt-4 text-sm font-semibold text-center text-rose-400';
+        tabletPuzzleCard.classList.remove('animate-shake');
+        void tabletPuzzleCard.offsetWidth;
+        tabletPuzzleCard.classList.add('animate-shake');
+      }
+    });
+
+    // ---- Ayarlar & Tek QR Kartı ----
+    const settingsModal = document.getElementById('settingsModal');
+    const presUrlInput = document.getElementById('presUrlInput');
+    const hostedUrlInput = document.getElementById('hostedUrlInput');
+    const settingsSavedMsg = document.getElementById('settingsSavedMsg');
+
+    function renderQrCard(baseUrl) {
+      const clean = (baseUrl || '').trim().split('#')[0];
+      const area = document.getElementById('qrPrintArea');
+      if (!clean || !/^https?:\/\//i.test(clean)) {
+        area.classList.add('hidden');
+        area.classList.remove('flex');
+        return false;
+      }
+
+      const tabletUrl = `${clean}#tablet`;
+      const tBox = document.getElementById('qrTabletBox');
+      tBox.innerHTML = '';
+
+      if (typeof QRCode === 'function') {
+        new QRCode(tBox, { text: tabletUrl, width: 170, height: 170, correctLevel: QRCode.CorrectLevel.M });
+        document.getElementById('qrTabletLabel').textContent = tabletUrl;
+        area.classList.remove('hidden');
+        area.classList.add('flex');
+        return true;
+      } else {
+        showToast('QR kütüphanesi yüklenemedi. İnternet bağlantısını kontrol et.');
+        return false;
+      }
+    }
+
+    document.getElementById('settingsBtn').addEventListener('click', () => {
+      presUrlInput.value = presUrl;
+      hostedUrlInput.value = hostedUrl;
+      settingsSavedMsg.textContent = '';
+      settingsModal.classList.remove('hidden');
+      settingsModal.classList.add('flex');
+      if (hostedUrl) renderQrCard(hostedUrl);
+    });
+
+    function closeSettings() {
+      settingsModal.classList.add('hidden');
+      settingsModal.classList.remove('flex');
+    }
+
+    document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
+    settingsModal.addEventListener('click', (e) => {
+      if (e.target === settingsModal) closeSettings();
+    });
+
+    document.getElementById('generateQrBtn').addEventListener('click', () => {
+      const val = hostedUrlInput.value.trim();
+      if (!val || !/^https?:\/\//i.test(val)) {
+        settingsSavedMsg.textContent = 'QR oluşturmak için https:// ile başlayan yayındaki linkini yaz.';
+        settingsSavedMsg.className = 'text-xs text-rose-400 min-h-[16px]';
+        return;
+      }
+      hostedUrl = val;
+      try { localStorage.setItem(STORAGE_KEY_HOSTED, hostedUrl); } catch (e) {}
+      if (renderQrCard(hostedUrl)) {
+        settingsSavedMsg.textContent = 'QR kartın hazır! "QR Kartını Yazdır" butonuna basabilirsin.';
+        settingsSavedMsg.className = 'text-xs text-emerald-400 min-h-[16px]';
+      }
+    });
+
+    document.getElementById('printQrBtn').addEventListener('click', () => {
+      const area = document.getElementById('qrPrintArea');
+      if (area.classList.contains('hidden')) {
+        settingsSavedMsg.textContent = 'Önce 2. kutuya link yapıştırıp "QR Oluştur" butonuna bas.';
+        settingsSavedMsg.className = 'text-xs text-amber-300 min-h-[16px]';
+        return;
+      }
+      window.print();
+    });
+
+    document.getElementById('saveUrlBtn').addEventListener('click', () => {
+      const pVal = presUrlInput.value.trim();
+      const hVal = hostedUrlInput.value.trim();
+
+      if ((pVal && !/^https?:\/\//i.test(pVal)) || (hVal && !/^https?:\/\//i.test(hVal))) {
+        settingsSavedMsg.textContent = 'Tüm linkler https:// ile başlamalı.';
+        settingsSavedMsg.className = 'text-xs text-rose-400 min-h-[16px]';
+        return;
+      }
+
+      presUrl = pVal;
+      hostedUrl = hVal;
+      try {
+        localStorage.setItem(STORAGE_KEY_PRES, presUrl);
+        localStorage.setItem(STORAGE_KEY_HOSTED, hostedUrl);
+      } catch (e) {}
+
+      settingsSavedMsg.textContent = 'Ayarlar kaydedildi!';
+      settingsSavedMsg.className = 'text-xs text-emerald-400 min-h-[16px]';
+      updatePresNote();
+      if (hostedUrl) renderQrCard(hostedUrl);
+    });
+
+    document.getElementById('clearUrlBtn').addEventListener('click', () => {
+      presUrl = DEFAULT_PRES_URL;
+      hostedUrl = '';
+      presUrlInput.value = '';
+      hostedUrlInput.value = '';
+      try {
+        localStorage.removeItem(STORAGE_KEY_PRES);
+        localStorage.removeItem(STORAGE_KEY_HOSTED);
+      } catch (e) {}
+      document.getElementById('qrPrintArea').classList.add('hidden');
+      document.getElementById('qrPrintArea').classList.remove('flex');
+      settingsSavedMsg.textContent = 'Linkler temizlendi.';
+      settingsSavedMsg.className = 'text-xs text-slate-400 min-h-[16px]';
+      updatePresNote();
+    });
+
+    // ---- Doğru / Yanlış Quiz ----
+    const QUIZ_QUESTIONS = [
+      {
+        q: 'Bulut teknolojisinde dosyalar gökyüzünde bir yerde saklanır.',
+        answer: false,
+        explain: 'Aslında dünyanın dört bir yanındaki dev veri merkezlerinde duran sunucu bilgisayarlarda saklanır.'
+      },
+      {
+        q: 'Google Drive, iCloud ve Google Fotoğraflar birer bulut hizmetidir.',
+        answer: true,
+        explain: 'Fotoğraflarımıza ve dosyalarımıza internet bağlantısı olan her cihazdan ulaşmamızı sağlarlar.'
+      },
+      {
+        q: 'Bulutta saklanan dosyalara yalnızca tek bir bilgisayardan erişilebilir.',
+        answer: false,
+        explain: 'İnternet ve şifren olduğu sürece telefon, tablet ve bilgisayardan aynı dosyaya ulaşabilirsin.'
+      },
+      {
+        q: 'Güçlü şifre ve iki adımlı doğrulama hesaplarımızı çok daha güvenli hale getirir.',
+        answer: true,
+        explain: 'Şifren ele geçirilse bile ikinci onay katmanı hesabını izinsiz girişlere karşı korur.'
+      }
+    ];
+
+    let quizIdx = 0;
+    let quizScore = 0;
+    let quizAnswered = false;
+
+    const quizTrueBtn = document.getElementById('quizTrueBtn');
+    const quizFalseBtn = document.getElementById('quizFalseBtn');
+    const quizFeedbackBox = document.getElementById('quizFeedbackBox');
+    const quizFeedbackTitle = document.getElementById('quizFeedbackTitle');
+    const quizFeedbackText = document.getElementById('quizFeedbackText');
+    const quizNextBtn = document.getElementById('quizNextBtn');
+
+    function renderQuizQuestion() {
+      const item = QUIZ_QUESTIONS[quizIdx];
+      quizAnswered = false;
+      document.getElementById('quizProgress').textContent = `${quizIdx + 1} / ${QUIZ_QUESTIONS.length}`;
+      document.getElementById('quizBar').style.width = `${((quizIdx + 1) / QUIZ_QUESTIONS.length) * 100}%`;
+      document.getElementById('quizQuestion').textContent = item.q;
+      quizTrueBtn.disabled = false;
+      quizFalseBtn.disabled = false;
+      quizTrueBtn.classList.remove('opacity-40');
+      quizFalseBtn.classList.remove('opacity-40');
+      quizFeedbackBox.classList.add('hidden');
+      quizNextBtn.classList.add('hidden');
+      quizNextBtn.textContent = quizIdx === QUIZ_QUESTIONS.length - 1 ? 'Sonucumu Gör' : 'Sonraki Soru →';
+    }
+
+    function answerQuiz(choice) {
+      if (quizAnswered) return;
+      quizAnswered = true;
+      const item = QUIZ_QUESTIONS[quizIdx];
+      const correct = choice === item.answer;
+      if (correct) {
+        quizScore += 1;
+        playTone('success');
+        quizFeedbackBox.className = 'rounded-2xl p-4 border mb-5 bg-emerald-500/15 border-emerald-400/40';
+        quizFeedbackTitle.className = 'text-sm font-extrabold mb-1 text-emerald-300';
+        quizFeedbackTitle.textContent = 'Doğru Bildin!';
+      } else {
+        playTone('error');
+        quizFeedbackBox.className = 'rounded-2xl p-4 border mb-5 bg-rose-500/15 border-rose-400/40';
+        quizFeedbackTitle.className = 'text-sm font-extrabold mb-1 text-rose-300';
+        quizFeedbackTitle.textContent = `Olmadı! Doğru cevap: ${item.answer ? 'Doğru' : 'Yanlış'}`;
+      }
+      quizFeedbackText.textContent = item.explain;
+      quizTrueBtn.disabled = true;
+      quizFalseBtn.disabled = true;
+      if (choice) quizFalseBtn.classList.add('opacity-40');
+      else quizTrueBtn.classList.add('opacity-40');
+      quizNextBtn.classList.remove('hidden');
+    }
+
+    quizTrueBtn.addEventListener('click', () => answerQuiz(true));
+    quizFalseBtn.addEventListener('click', () => answerQuiz(false));
+
+    quizNextBtn.addEventListener('click', () => {
+      if (quizIdx < QUIZ_QUESTIONS.length - 1) {
+        quizIdx += 1;
+        renderQuizQuestion();
+      } else {
+        document.getElementById('quizPlayArea').classList.add('hidden');
+        document.getElementById('quizDoneArea').classList.remove('hidden');
+        document.getElementById('quizScoreHeading').textContent = `${quizScore} / ${QUIZ_QUESTIONS.length}`;
+        const msgEl = document.getElementById('quizScoreMsg');
+        if (quizScore === QUIZ_QUESTIONS.length) {
+          msgEl.textContent = 'Müthiş! Tüm soruları doğru bildin, bulut uzmanı olmuşsun.';
+          triggerConfetti();
+        } else if (quizScore >= 2) {
+          msgEl.textContent = 'Gayet iyi! Konuyu güzel yakalamışsın.';
+        } else {
+          msgEl.textContent = 'Olsun, bir tur daha deneyip hepsini tutturabilirsin!';
+        }
+      }
+    });
+
+    document.getElementById('quizRestartBtn').addEventListener('click', () => {
+      quizIdx = 0;
+      quizScore = 0;
+      document.getElementById('quizDoneArea').classList.add('hidden');
+      document.getElementById('quizPlayArea').classList.remove('hidden');
+      renderQuizQuestion();
+    });
+
+    renderQuizQuestion();
+  </script>
+</body>
+</html>
